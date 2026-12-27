@@ -13,7 +13,15 @@ handle the requested archive.
 ```sh
 go install ./cmd/zipr
 go run ./cmd/zipr help
+zipr version
+zipr build
 ```
+
+`version` reports the release version, or a development version derived from
+the current VCS revision. `build` reports the version, build timestamp, Go
+version, target platform, and VCS state. Normal Go builds embed VCS metadata
+automatically; the timestamp comes from the installed executable. Release
+builds can override the values with `-ldflags '-X main.version=v1.2.3 -X main.build=release-42'`.
 
 ## Create
 

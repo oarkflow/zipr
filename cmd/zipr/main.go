@@ -3,9 +3,13 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"strings"
+	"time"
 
 	"github.com/oarkflow/zipr/archive"
 )
@@ -25,6 +29,10 @@ func main() {
 		err = verify(os.Args[2:])
 	case "unzip", "extract":
 		err = extract(os.Args[2:])
+	case "version":
+		err = versionCommand(os.Stdout)
+	case "build":
+		err = buildCommand(os.Stdout)
 	case "help", "-h", "--help":
 		usage()
 		return
@@ -36,6 +44,79 @@ func main() {
 		fmt.Fprintln(os.Stderr, "zipr:", err)
 		os.Exit(1)
 	}
+}
+
+// These variables can be overridden for release builds with -ldflags -X.
+var version = "dev"
+var build = ""
+
+type buildMetadata struct {
+	Version, Revision, Built, GoVersion, GOOS, GOARCH string
+	Modified                                          bool
+}
+
+func currentBuildMetadata() buildMetadata {
+	metadata := buildMetadata{Version: version, Revision: "unknown", GoVersion: runtime.Version(), GOOS: runtime.GOOS, GOARCH: runtime.GOARCH}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		if info.Main.Version != "" && info.Main.Version != "(devel)" && metadata.Version == "dev" {
+			metadata.Version = info.Main.Version
+		}
+		for _, setting := range info.Settings {
+			switch setting.Key {
+			case "vcs.revision":
+				metadata.Revision = setting.Value
+			case "vcs.modified":
+				metadata.Modified = setting.Value == "true"
+			case "GOOS":
+				metadata.GOOS = setting.Value
+			case "GOARCH":
+				metadata.GOARCH = setting.Value
+			}
+		}
+	}
+	if metadata.Version == "dev" && metadata.Revision != "unknown" {
+		revision := metadata.Revision
+		if len(revision) > 12 {
+			revision = revision[:12]
+		}
+		metadata.Version += "+" + revision
+		if metadata.Modified {
+			metadata.Version += ".dirty"
+		}
+	}
+	metadata.Built = build
+	if metadata.Built == "" {
+		if executable, err := os.Executable(); err == nil {
+			if info, err := os.Stat(executable); err == nil {
+				metadata.Built = info.ModTime().UTC().Format(time.RFC3339Nano)
+			}
+		}
+	}
+	if metadata.Built == "" {
+		metadata.Built = "unknown"
+	}
+	return metadata
+}
+
+func versionCommand(out io.Writer) error {
+	_, err := fmt.Fprintf(out, "zipr %s\n", currentBuildMetadata().Version)
+	return err
+}
+
+func buildCommand(out io.Writer) error {
+	info := currentBuildMetadata()
+	_, err := fmt.Fprintf(out, "Version: %s\nBuild: %s\nGo: %s\nTarget: %s/%s\n", info.Version, info.Built, info.GoVersion, info.GOOS, info.GOARCH)
+	if err != nil {
+		return err
+	}
+	if info.Revision != "unknown" {
+		modified := "clean"
+		if info.Modified {
+			modified = "modified"
+		}
+		_, err = fmt.Fprintf(out, "Revision: %s (%s)\n", info.Revision, modified)
+	}
+	return err
 }
 
 func create(args []string) error {
@@ -181,6 +262,8 @@ Usage:
   zipr list -f FILE [options]
   zipr verify -f FILE [options]
   zipr unzip -f FILE -to DIR [options]
+  zipr version
+  zipr build
 
 create and extract are accepted as aliases for zip and unzip.
 
