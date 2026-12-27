@@ -43,3 +43,30 @@ func TestCreateUsesIgnoreFileFromWorkingDirectory(t *testing.T) {
 		t.Fatalf("archive entries = %+v, want only keep.txt", entries)
 	}
 }
+
+func TestCreateDefaultsOutputNameAndSource(t *testing.T) {
+	working := t.TempDir()
+	if err := os.WriteFile(filepath.Join(working, "file.txt"), []byte("content"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	previous, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(working); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(previous) }()
+
+	if err := create(nil); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Base(working) + "-archive.zip"
+	entries, err := archive.List(filepath.Join(working, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name != "file.txt" {
+		t.Fatalf("archive entries = %+v, want file.txt", entries)
+	}
+}

@@ -19,6 +19,7 @@ go run ./cmd/zipr help
 
 ```sh
 zipr create -source . -o project.zip
+zipr create
 zipr create -source . -o backup.tar.gz -manifest -sha256
 zipr create -source . -o source.tar -format tar
 zipr create -source ./notes.txt -o notes.txt.gz -format gzip
@@ -26,7 +27,9 @@ zipr create -source . -o release.7z
 zipr create -source . -o project.zip -dry-run
 ```
 
-The output extension selects the format. Use `-format` for an explicit format
+When `-o` is omitted, zipr writes `<source-directory>-archive.zip` in the
+current working directory. When `-source` is omitted, the source is `.`. The
+output extension selects the format. Use `-format` for an explicit format
 or an extensionless output. GZIP is a single-file stream, so its source must
 resolve to exactly one included file. RAR creation is read-only and returns an
 error. `-compression deflate|store` applies to ZIP only.

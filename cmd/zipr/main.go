@@ -41,7 +41,7 @@ func main() {
 func create(args []string) error {
 	f := flag.NewFlagSet("create", flag.ContinueOnError)
 	root := f.String("source", ".", "source directory")
-	out := f.String("o", "", "output ZIP path (required)")
+	out := f.String("o", "", "output archive path (default: <source-directory>-archive.zip in current directory)")
 	format := f.String("format", "", "archive format: zip, tar, tar.gz, gzip, or 7z (default inferred from output)")
 	ignore := f.String("ignore", ".zipignore", "ignore file path, resolved from current directory; empty disables")
 	exclude := f.String("exclude", "", "extra comma-separated ignore patterns")
@@ -54,8 +54,13 @@ func create(args []string) error {
 	if err := f.Parse(args); err != nil {
 		return err
 	}
-	if *out == "" {
-		return fmt.Errorf("create requires -o archive.zip")
+	output := *out
+	if output == "" {
+		var err error
+		output, err = defaultOutputPath(*root)
+		if err != nil {
+			return err
+		}
 	}
 	ignoreFile := *ignore
 	if ignoreFile != "" {
@@ -65,7 +70,7 @@ func create(args []string) error {
 			return err
 		}
 	}
-	r, err := archive.Create(archive.Options{Root: *root, Destination: *out, IgnoreFile: ignoreFile, IgnoreFileDisabled: *ignore == "", Exclude: split(*exclude), Include: split(*include), Compression: *compression, Level: *level, DryRun: *dry, Manifest: *manifest, Checksum: *checksum, Format: *format})
+	r, err := archive.Create(archive.Options{Root: *root, Destination: output, IgnoreFile: ignoreFile, IgnoreFileDisabled: *ignore == "", Exclude: split(*exclude), Include: split(*include), Compression: *compression, Level: *level, DryRun: *dry, Manifest: *manifest, Checksum: *checksum, Format: *format})
 	if err != nil {
 		return err
 	}
@@ -79,6 +84,18 @@ func create(args []string) error {
 		fmt.Println("SHA-256:", r.SHA256)
 	}
 	return nil
+}
+
+func defaultOutputPath(source string) (string, error) {
+	abs, err := filepath.Abs(source)
+	if err != nil {
+		return "", err
+	}
+	name := filepath.Base(filepath.Clean(abs))
+	if name == "." || name == string(filepath.Separator) || name == "" {
+		name = "archive"
+	}
+	return name + "-archive.zip", nil
 }
 
 func list(args []string) error {
@@ -160,7 +177,7 @@ func usage() {
 	fmt.Print(`zipr - practical archive operations
 
 Usage:
-  zipr create -source DIR -o FILE [options]
+  zipr create [-source DIR] [-o FILE] [options]
   zipr list -f FILE [options]
   zipr verify -f FILE [options]
   zipr extract -f FILE -to DIR [options]
