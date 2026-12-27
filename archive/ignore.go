@@ -11,8 +11,11 @@ import (
 var defaultIgnore = []string{
 	".git/", ".hg/", ".svn/", ".idea/", ".vscode/", ".DS_Store", "Thumbs.db",
 	"node_modules/", "vendor/", "bin/", "obj/", "target/", "dist/", "build/", "coverage/",
+	".next/", ".nuxt/", ".output/", ".angular/", ".svelte-kit/", ".turbo/", ".cache/",
+	"__pycache__/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".tox/", ".venv/", "venv/",
+	".terraform/", "Pods/", "Carthage/", "DerivedData/",
 	"*.log", "logs/", "*.db", "*.db-*", "*.sqlite", "*.sqlite3", "*.zip", "*.7z", "*.rar", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz",
-	"*.exe", "*.dll", "*.so", "*.dylib", "*.test", "*.out", "*.vsix",
+	"*.exe", "*.dll", "*.so", "*.dylib", "*.test", "*.out", "*.vsix", "*.pyc", "*.pyo",
 	".env", ".env.*", "!.env.example", "!.env.*.example", "*.pem", "*.key", "*.p12", "*.pfx",
 }
 
