@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/oarkflow/zipr/archive"
@@ -41,10 +42,11 @@ func create(args []string) error {
 	f := flag.NewFlagSet("create", flag.ContinueOnError)
 	root := f.String("source", ".", "source directory")
 	out := f.String("o", "", "output ZIP path (required)")
-	ignore := f.String("ignore", ".zipignore", "ignore file")
+	format := f.String("format", "", "archive format: zip, tar, tar.gz, gzip, or 7z (default inferred from output)")
+	ignore := f.String("ignore", ".zipignore", "ignore file path, resolved from current directory; empty disables")
 	exclude := f.String("exclude", "", "extra comma-separated ignore patterns")
 	include := f.String("include", "", "only include comma-separated file or folder globs")
-	compression := f.String("compression", "deflate", "deflate or store")
+	compression := f.String("compression", "", "ZIP compression: deflate or store")
 	level := f.Int("level", 0, "deflate level 1-9; 0 uses default")
 	dry := f.Bool("dry-run", false, "show the planned files without writing")
 	manifest := f.Bool("manifest", false, "embed ZIPR-MANIFEST.json")
@@ -55,7 +57,15 @@ func create(args []string) error {
 	if *out == "" {
 		return fmt.Errorf("create requires -o archive.zip")
 	}
-	r, err := archive.Create(archive.Options{Root: *root, Destination: *out, IgnoreFile: *ignore, Exclude: split(*exclude), Include: split(*include), Compression: *compression, Level: *level, DryRun: *dry, Manifest: *manifest, Checksum: *checksum})
+	ignoreFile := *ignore
+	if ignoreFile != "" {
+		var err error
+		ignoreFile, err = filepath.Abs(ignoreFile)
+		if err != nil {
+			return err
+		}
+	}
+	r, err := archive.Create(archive.Options{Root: *root, Destination: *out, IgnoreFile: ignoreFile, IgnoreFileDisabled: *ignore == "", Exclude: split(*exclude), Include: split(*include), Compression: *compression, Level: *level, DryRun: *dry, Manifest: *manifest, Checksum: *checksum, Format: *format})
 	if err != nil {
 		return err
 	}
@@ -74,13 +84,15 @@ func create(args []string) error {
 func list(args []string) error {
 	f := flag.NewFlagSet("list", flag.ContinueOnError)
 	file := f.String("f", "", "ZIP path (required)")
+	format := f.String("format", "", "archive format (default inferred from path or URL)")
+	maxDownload := f.Int64("max-download-mib", 2048, "maximum remote archive download size in MiB; 0 uses the 2048 MiB default")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	if *file == "" {
 		return fmt.Errorf("list requires -f archive.zip")
 	}
-	entries, err := archive.List(*file)
+	entries, err := archive.ListWithOptions(archive.ListOptions{Archive: *file, Format: *format, MaxDownloadBytes: *maxDownload * 1024 * 1024})
 	if err != nil {
 		return err
 	}
@@ -93,13 +105,15 @@ func list(args []string) error {
 func verify(args []string) error {
 	f := flag.NewFlagSet("verify", flag.ContinueOnError)
 	file := f.String("f", "", "ZIP path (required)")
+	format := f.String("format", "", "archive format (default inferred from path or URL)")
+	maxDownload := f.Int64("max-download-mib", 2048, "maximum remote archive download size in MiB; 0 uses the 2048 MiB default")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	if *file == "" {
 		return fmt.Errorf("verify requires -f archive.zip")
 	}
-	n, err := archive.Verify(*file)
+	n, err := archive.VerifyWithOptions(archive.VerifyOptions{Archive: *file, Format: *format, MaxDownloadBytes: *maxDownload * 1024 * 1024})
 	if err == nil {
 		fmt.Printf("Verified %d files\n", n)
 	}
@@ -109,10 +123,12 @@ func verify(args []string) error {
 func extract(args []string) error {
 	f := flag.NewFlagSet("extract", flag.ContinueOnError)
 	file := f.String("f", "", "ZIP path (required)")
+	format := f.String("format", "", "archive format (default inferred from path or URL)")
 	dest := f.String("to", ".", "destination directory")
 	overwrite := f.Bool("overwrite", false, "replace existing files")
 	maxFiles := f.Int("max-files", 100000, "maximum file count; 0 disables")
 	maxMiB := f.Int64("max-mib", 4096, "maximum total expanded size in MiB; 0 disables")
+	maxDownload := f.Int64("max-download-mib", 2048, "maximum remote archive download size in MiB; 0 uses the 2048 MiB default")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -120,7 +136,7 @@ func extract(args []string) error {
 		return fmt.Errorf("extract requires -f archive.zip")
 	}
 	maxBytes := *maxMiB * 1024 * 1024
-	n, err := archive.Extract(archive.ExtractOptions{Archive: *file, Destination: *dest, Overwrite: *overwrite, MaxFiles: *maxFiles, MaxBytes: maxBytes})
+	n, err := archive.Extract(archive.ExtractOptions{Archive: *file, Destination: *dest, Overwrite: *overwrite, MaxFiles: *maxFiles, MaxBytes: maxBytes, Format: *format, MaxDownloadBytes: *maxDownload * 1024 * 1024})
 	if err == nil {
 		fmt.Printf("Extracted %d files to %s\n", n, *dest)
 	}
@@ -141,14 +157,16 @@ func split(v string) []string {
 	return out
 }
 func usage() {
-	fmt.Print(`zipr - practical ZIP archive operations
+	fmt.Print(`zipr - practical archive operations
 
 Usage:
-  zipr create -source DIR -o FILE.zip [options]
-  zipr list -f FILE.zip
-  zipr verify -f FILE.zip
-  zipr extract -f FILE.zip -to DIR [options]
+  zipr create -source DIR -o FILE [options]
+  zipr list -f FILE [options]
+  zipr verify -f FILE [options]
+  zipr extract -f FILE -to DIR [options]
 
 Create uses built-in exclusions plus .zipignore. Run create -dry-run to preview.
+Supported formats include ZIP, TAR, TAR.GZ, GZIP, and 7z creation; RAR is read-only.
+7z and RAR operations may require 7zz, 7z, or bsdtar on PATH.
 `)
 }

@@ -11,7 +11,7 @@ import (
 var defaultIgnore = []string{
 	".git/", ".hg/", ".svn/", ".idea/", ".vscode/", ".DS_Store", "Thumbs.db",
 	"node_modules/", "vendor/", "bin/", "obj/", "target/", "dist/", "build/", "coverage/",
-	"*.log", "logs/", "*.db", "*.db-*", "*.sqlite", "*.sqlite3", "*.zip", "*.7z", "*.tar", "*.gz",
+	"*.log", "logs/", "*.db", "*.db-*", "*.sqlite", "*.sqlite3", "*.zip", "*.7z", "*.rar", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz",
 	"*.exe", "*.dll", "*.so", "*.dylib", "*.test", "*.out", "*.vsix",
 	".env", ".env.*", "!.env.example", "*.pem", "*.key", "*.p12", "*.pfx",
 }

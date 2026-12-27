@@ -1,63 +1,68 @@
 # zipr
 
-`zipr` is a small, dependency-free Go utility for everyday ZIP work. It can
-create source archives, preview archive contents, list entries, check CRCs,
-extract with path traversal protections, and write SHA-256 sidecars.
+`zipr` is a Go archive utility with no third-party Go modules. It creates ZIP,
+TAR, TAR.GZ, GZIP, and 7z archives, and lists, verifies, and extracts those
+formats plus RAR archives. ZIP, TAR, TAR.GZ, and GZIP use Go's standard
+library. 7z and RAR use an optional `7zz`, `7z`, or `bsdtar` executable found
+on `PATH`; RAR creation is not supported. A backend may support only a subset
+of formats, so zipr reports a tool error when the selected executable cannot
+handle the requested archive.
 
 ## Install or run
 
 ```sh
 go install ./cmd/zipr
-# or, from this directory:
 go run ./cmd/zipr help
 ```
 
-## Create an archive
+## Create
 
 ```sh
-zipr create -source . -o project-sources.zip
-zipr create -source . -o release.zip -compression store
-zipr create -source . -o backup.zip -level 9 -manifest -sha256
+zipr create -source . -o project.zip
+zipr create -source . -o backup.tar.gz -manifest -sha256
+zipr create -source . -o source.tar -format tar
+zipr create -source ./notes.txt -o notes.txt.gz -format gzip
+zipr create -source . -o release.7z
 zipr create -source . -o project.zip -dry-run
 ```
 
+The output extension selects the format. Use `-format` for an explicit format
+or an extensionless output. GZIP is a single-file stream, so its source must
+resolve to exactly one included file. RAR creation is read-only and returns an
+error. `-compression deflate|store` applies to ZIP only.
+
 Creation excludes common dependency, build, cache, local data, credential, and
-archive output paths by default. A `.zipignore` in the source root adds project
-rules. Use `-ignore path` to select another file, `-ignore ''` to use only
-built-in rules, or `-exclude 'pattern,other/**'` to add command-line rules.
+archive output paths by default. The CLI reads `.zipignore` from the current
+working directory by default, even when `-source` points elsewhere. Use
+`-ignore path` to select another path relative to the current working directory,
+`-ignore ''` to use only built-in rules, or `-exclude 'pattern,other/**'` to
+add command-line rules.
 `-include 'src/**,pkg/**'` limits the archive to matching paths.
 
-Ignore syntax supports blank lines, `#` comments, `*` and `?` globs, slashless
-patterns that match any path component, `/root-anchored` patterns, folder
-patterns, and `!` negations. Later rules override earlier matching rules.
-Negations can include a child of an ignored folder because traversal continues
-through ignored folders.
-
-## Inspect, verify, and extract
+## List, verify, and extract
 
 ```sh
-zipr list -f project-sources.zip
-zipr verify -f project-sources.zip
-zipr extract -f project-sources.zip -to ./unpacked
-zipr extract -f project-sources.zip -to ./unpacked -overwrite
+zipr list -f project.zip
+zipr verify -f backup.tar.gz
+zipr extract -f project.7z -to ./unpacked
+zipr extract -f https://example.org/backup.tar.gz -to ./unpacked
 ```
 
-Extraction rejects path traversal and symlink entries. By default it stops at
-100,000 files or 4 GiB expanded data; use `-max-files 0 -max-mib 0` to disable
-those limits. Existing files are preserved unless `-overwrite` is specified.
+List, verify, and extract accept local paths and HTTP(S) URLs. Remote archives
+are downloaded to a temporary file, with a 2 GiB default download limit; set
+`-max-download-mib` to change it. Use `-format` when an input path or URL does
+not have a recognized extension.
+
+Extraction rejects traversal paths and symlinks. ZIP and TAR extraction honors
+the file-count and expanded-size limits (`100,000` files and 4 GiB by default).
+Existing files are preserved unless `-overwrite` is specified. External-tool
+extraction is staged in a temporary directory before files are copied into the
+destination.
 
 ## Go API
 
-```go
-report, err := archive.Create(archive.Options{
-    Root:        ".",
-    Destination: "project-sources.zip",
-    IgnoreFile:  ".zipignore",
-    Compression: "deflate", // or "store"
-    Manifest:    true,
-    Checksum:    true,
-})
-```
-
-The package also exposes `Plan`, `List`, `Verify`, and `Extract`. The module
-uses only the Go standard library.
+The existing `Create`, `List`, `Verify`, and `Extract` entry points remain
+available. `Options.Format`, `ExtractOptions.Format`, `ListWithOptions`, and
+`VerifyWithOptions` provide explicit format selection and remote download
+limits. Formats are `zip`, `tar`, `tar.gz` (`tgz` alias), `gzip` (`gz` alias),
+`7z`, and `rar`.
