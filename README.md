@@ -18,13 +18,13 @@ go run ./cmd/zipr help
 ## Create
 
 ```sh
-zipr create -source . -o project.zip
-zipr create
-zipr create -source . -o backup.tar.gz -manifest -sha256
-zipr create -source . -o source.tar -format tar
-zipr create -source ./notes.txt -o notes.txt.gz -format gzip
-zipr create -source . -o release.7z
-zipr create -source . -o project.zip -dry-run
+zipr zip -source . -o project.zip
+zipr zip
+zipr zip -source . -o backup.tar.gz -manifest -sha256
+zipr zip -source . -o source.tar -format tar
+zipr zip -source ./notes.txt -o notes.txt.gz -format gzip
+zipr zip -source . -o release.7z
+zipr zip -source . -o project.zip -dry-run
 ```
 
 When `-o` is omitted, zipr writes `<source-directory>-archive.zip` in the
@@ -47,9 +47,11 @@ add command-line rules.
 ```sh
 zipr list -f project.zip
 zipr verify -f backup.tar.gz
-zipr extract -f project.7z -to ./unpacked
-zipr extract -f https://example.org/backup.tar.gz -to ./unpacked
+zipr unzip -f project.7z -to ./unpacked
+zipr unzip -f https://example.org/backup.tar.gz -to ./unpacked
 ```
+
+`create` and `extract` remain available as aliases for `zip` and `unzip`.
 
 List, verify, and extract accept local paths and HTTP(S) URLs. Remote archives
 are downloaded to a temporary file, with a 2 GiB default download limit; set

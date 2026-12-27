@@ -17,13 +17,13 @@ func main() {
 	}
 	var err error
 	switch os.Args[1] {
-	case "create":
+	case "zip", "create":
 		err = create(os.Args[2:])
 	case "list":
 		err = list(os.Args[2:])
 	case "verify":
 		err = verify(os.Args[2:])
-	case "extract":
+	case "unzip", "extract":
 		err = extract(os.Args[2:])
 	case "help", "-h", "--help":
 		usage()
@@ -150,7 +150,7 @@ func extract(args []string) error {
 		return err
 	}
 	if *file == "" {
-		return fmt.Errorf("extract requires -f archive.zip")
+		return fmt.Errorf("unzip requires -f archive")
 	}
 	maxBytes := *maxMiB * 1024 * 1024
 	n, err := archive.Extract(archive.ExtractOptions{Archive: *file, Destination: *dest, Overwrite: *overwrite, MaxFiles: *maxFiles, MaxBytes: maxBytes, Format: *format, MaxDownloadBytes: *maxDownload * 1024 * 1024})
@@ -177,12 +177,14 @@ func usage() {
 	fmt.Print(`zipr - practical archive operations
 
 Usage:
-  zipr create [-source DIR] [-o FILE] [options]
+  zipr zip [-source DIR] [-o FILE] [options]
   zipr list -f FILE [options]
   zipr verify -f FILE [options]
-  zipr extract -f FILE -to DIR [options]
+  zipr unzip -f FILE -to DIR [options]
 
-Create uses built-in exclusions plus .zipignore. Run create -dry-run to preview.
+create and extract are accepted as aliases for zip and unzip.
+
+zip uses built-in exclusions plus .zipignore. Run zip -dry-run to preview.
 Supported formats include ZIP, TAR, TAR.GZ, GZIP, and 7z creation; RAR is read-only.
 7z and RAR operations may require 7zz, 7z, or bsdtar on PATH.
 `)
