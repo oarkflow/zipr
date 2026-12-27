@@ -13,7 +13,7 @@ var defaultIgnore = []string{
 	"node_modules/", "vendor/", "bin/", "obj/", "target/", "dist/", "build/", "coverage/",
 	"*.log", "logs/", "*.db", "*.db-*", "*.sqlite", "*.sqlite3", "*.zip", "*.7z", "*.rar", "*.tar", "*.gz", "*.tgz", "*.bz2", "*.xz",
 	"*.exe", "*.dll", "*.so", "*.dylib", "*.test", "*.out", "*.vsix",
-	".env", ".env.*", "!.env.example", "*.pem", "*.key", "*.p12", "*.pfx",
+	".env", ".env.*", "!.env.example", "!.env.*.example", "*.pem", "*.key", "*.p12", "*.pfx",
 }
 
 type rule struct {
@@ -46,9 +46,12 @@ func loadRules(file string, extra []string) ([]rule, error) {
 	lines = append(lines, extra...)
 	var rules []rule
 	for index, raw := range lines {
-		v := strings.TrimSpace(raw)
+		v := strings.TrimRight(raw, " \t\r")
 		if v == "" || strings.HasPrefix(v, "#") {
 			continue
+		}
+		if strings.HasPrefix(v, `\#`) || strings.HasPrefix(v, `\!`) {
+			v = v[1:]
 		}
 		r := rule{}
 		if strings.HasPrefix(v, "!") {
@@ -81,20 +84,22 @@ func ignored(name string, rules []rule) bool {
 }
 
 func ruleMatches(r rule, name string) bool {
-	if !r.slash && !r.anchored {
-		for _, part := range strings.Split(name, "/") {
+	parts := strings.Split(path.Clean(name), "/")
+	if r.anchored && !r.slash {
+		ok, _ := path.Match(r.pattern, parts[0])
+		return ok
+	}
+	if !r.slash {
+		for _, part := range parts {
 			if ok, _ := path.Match(r.pattern, part); ok {
 				return true
 			}
 		}
 		return false
 	}
-	for candidate := name; candidate != "."; candidate = path.Dir(candidate) {
-		if matchPath(r.pattern, candidate) {
+	for end := 1; end <= len(parts); end++ {
+		if matchPath(r.pattern, strings.Join(parts[:end], "/")) {
 			return true
-		}
-		if r.anchored {
-			break
 		}
 	}
 	return false
